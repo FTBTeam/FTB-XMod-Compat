@@ -5,16 +5,21 @@ import dev.ftb.mods.ftblibrary.config.Tristate;
 import dev.ftb.mods.ftblibrary.ui.input.Key;
 import dev.ftb.mods.ftbxmodcompat.FTBXModCompat;
 import dev.ftb.mods.ftbxmodcompat.ftbquests.jei.FTBQuestsJEIIntegration;
+import dev.ftb.mods.ftbxmodcompat.ftbquests.jei.FTBQuestsJEIIntegration.IngredientInfo;
 import dev.ftb.mods.ftbxmodcompat.ftbquests.jei.LootCrateRecipeManagerPlugin;
 import dev.ftb.mods.ftbxmodcompat.ftbquests.jei.QuestRecipeManagerPlugin;
 import dev.ftb.mods.ftbxmodcompat.ftbquests.recipemod_common.BaseRecipeHelper;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.ingredients.IIngredientType;
+import mezz.jei.api.recipe.*;
 import mezz.jei.api.runtime.IBookmarkManager;
 import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Collection;
+import java.util.List;
 
 public class JEIRecipeHelper extends BaseRecipeHelper {
     @Override
@@ -25,6 +30,16 @@ public class JEIRecipeHelper extends BaseRecipeHelper {
     @Override
     public void showRecipes(FluidStack fluid) {
         FTBQuestsJEIIntegration.showRecipes(fluid);
+    }
+
+    @Override
+    public boolean showRecipesOfType(ItemStack stack, ResourceLocation recipeTypeId) {
+        return IngredientInfo.itemStack(stack).show(recipeTypeId);
+    }
+
+    @Override
+    public boolean showRecipesOfType(FluidStack stack, ResourceLocation recipeTypeId) {
+        return FTBQuestsJEIIntegration.fluidIngredientType(stack).show(recipeTypeId);
     }
 
     @Override

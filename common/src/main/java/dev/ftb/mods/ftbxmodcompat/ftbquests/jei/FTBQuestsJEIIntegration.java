@@ -6,13 +6,14 @@ import dev.ftb.mods.ftbquests.client.ClientQuestFile;
 import dev.ftb.mods.ftbquests.registry.ModDataComponents;
 import dev.ftb.mods.ftbxmodcompat.FTBXModCompat;
 import dev.ftb.mods.ftbxmodcompat.ftbquests.QuestItems;
-import dev.ftb.mods.ftbxmodcompat.ftbquests.jei.helper.JEIRecipeHelper;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.ingredients.IIngredientType;
+import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
 import mezz.jei.api.ingredients.subtypes.UidContext;
-import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.*;
 import mezz.jei.api.registration.IAdvancedRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
@@ -21,6 +22,9 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Optional;
 
 @JeiPlugin
 public class FTBQuestsJEIIntegration implements IModPlugin {
@@ -50,18 +54,17 @@ public class FTBQuestsJEIIntegration implements IModPlugin {
 	public void registerItemSubtypes(ISubtypeRegistration r) {
 		if (FTBXModCompat.isFTBQuestsLoaded) {
 			r.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, QuestItems.lootCrate(),
-                    new ISubtypeInterpreter<>() {
-                        @Override
-                        public @Nullable Object getSubtypeData(ItemStack ingredient, UidContext context) {
-                            return ingredient.getOrDefault(ModDataComponents.LOOT_CRATE.get(), "");
-                        }
+					new ISubtypeInterpreter<>() {
+						@Override
+						public Object getSubtypeData(ItemStack ingredient, UidContext context) {
+							return ingredient.getOrDefault(ModDataComponents.LOOT_CRATE.get(), "");
+						}
 
-                        @Override
-                        @SuppressWarnings("deprecation")
-                        public String getLegacyStringSubtypeInfo(ItemStack ingredient, UidContext context) {
-                            return "";
-                        }
-                    });
+						@Override
+						public String getLegacyStringSubtypeInfo(ItemStack ingredient, UidContext context) {
+							return "";
+						}
+					});
 		}
 	}
 
@@ -90,7 +93,6 @@ public class FTBQuestsJEIIntegration implements IModPlugin {
 	}
 
 	public static void showRecipes(ItemStack stack) {
-		IJeiRuntime runtime = FTBQuestsJEIIntegration.runtime;
 		if (runtime != null) {
 			runtime.getIngredientManager().createTypedIngredient(VanillaTypes.ITEM_STACK, stack, false)
 					.ifPresent(ingredient -> runtime.getRecipesGui().show(
@@ -99,12 +101,59 @@ public class FTBQuestsJEIIntegration implements IModPlugin {
 		}
 	}
 
-	public static void showRecipes(FluidStack fluid) {
-		showFluidRecipes(runtime, fluid);
+	public static void showRecipes(FluidStack fluidStack) {
+		if (runtime != null) {
+			fluidIngredientType(fluidStack).asTypedIngredient().ifPresent(ingredient ->
+					runtime.getRecipesGui().show(runtime.getJeiHelpers().getFocusFactory().createFocus(RecipeIngredientRole.OUTPUT, ingredient)
+			));
+		}
 	}
 
-	@ExpectPlatform
-	public static void showFluidRecipes(IJeiRuntime runtime, FluidStack fluid) {
+    @ExpectPlatform
+	public static IngredientInfo<?> fluidIngredientType(@SuppressWarnings("unused") FluidStack fluidStack) {
 		throw new AssertionError();
+	}
+
+	private static <V> boolean showRecipesOfType(V stack, ResourceLocation recipeTypeId, IIngredientType<V> ingredientType) {
+		IJeiRuntime runtime = FTBQuestsJEIIntegration.runtime;
+		if (runtime == null) return false;
+
+		IRecipeManager rm = runtime.getRecipeManager();
+		IFocusFactory ff = runtime.getJeiHelpers().getFocusFactory();
+		IFocus<V> focus = ff.createFocus(RecipeIngredientRole.OUTPUT, ingredientType, stack);
+
+		return rm.getRecipeType(recipeTypeId).map(type -> show(rm, focus, type)).orElse(false);
+	}
+
+	private static <T, S> boolean show(IRecipeManager rm, IFocus<S> focus, RecipeType<T> type) {
+		assert FTBQuestsJEIIntegration.runtime != null;
+
+		var category = rm.getRecipeCategory(type);
+		var recipes = rm.createRecipeLookup(type)
+				.limitFocus(List.of(focus))
+				.get()
+				.toList();
+
+		if (!recipes.isEmpty()) {
+			FTBQuestsJEIIntegration.runtime.getRecipesGui().showRecipes(category, recipes, List.of(focus));
+			return true;
+		}
+		return false;
+	}
+
+	// platform-independent ingredient info
+	public record IngredientInfo<V>(V ingredient, IIngredientType<V> ingredientType) {
+		public static IngredientInfo<ItemStack> itemStack(ItemStack stack) {
+			return new IngredientInfo<>(stack, VanillaTypes.ITEM_STACK);
+		}
+
+		public boolean show(ResourceLocation recipeType) {
+			return showRecipesOfType(ingredient, recipeType, ingredientType);
+		}
+
+		public Optional<ITypedIngredient<V>> asTypedIngredient() {
+			assert runtime != null;
+			return runtime.getIngredientManager().createTypedIngredient(ingredientType, ingredient, false);
+		}
 	}
 }

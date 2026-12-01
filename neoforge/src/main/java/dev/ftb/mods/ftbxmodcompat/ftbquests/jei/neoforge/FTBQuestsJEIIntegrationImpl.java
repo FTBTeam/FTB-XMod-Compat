@@ -1,6 +1,8 @@
 package dev.ftb.mods.ftbxmodcompat.ftbquests.jei.neoforge;
 
 import dev.architectury.fluid.FluidStack;
+import dev.ftb.mods.ftbxmodcompat.ftbquests.jei.FTBQuestsJEIIntegration;
+import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.runtime.IJeiRuntime;
@@ -16,5 +18,10 @@ public class FTBQuestsJEIIntegrationImpl {
                             runtime.getJeiHelpers().getFocusFactory().createFocus(RecipeIngredientRole.OUTPUT, typedIngredient)
                     ));
         }
+    }
+
+    public static FTBQuestsJEIIntegration.IngredientInfo<?> fluidIngredientType(FluidStack stack) {
+        return new FTBQuestsJEIIntegration.IngredientInfo<>(new net.neoforged.neoforge.fluids.FluidStack(
+                stack.getFluid().builtInRegistryHolder(), (int) stack.getAmount(), stack.getPatch()), NeoForgeTypes.FLUID_STACK);
     }
 }
